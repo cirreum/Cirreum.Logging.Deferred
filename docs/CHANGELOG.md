@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 ## [Unreleased]
 
+## [1.0.123] - 2026-12-19
+
 ### Fixed
 
 - A message whose arguments do not fit its template no longer stops the flush. It is logged as the bare template, and
