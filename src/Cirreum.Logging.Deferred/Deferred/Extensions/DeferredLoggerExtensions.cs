@@ -15,6 +15,7 @@ public static class DeferredLoggerExtensions {
 	/// <remarks>
 	/// This method processes all queued log entries in order, maintaining their original log levels and scopes.
 	/// After flushing, the queue is empty and subsequent calls will have no effect unless new logs have been queued.
+	/// A message queued after the last flush is never logged.
 	/// </remarks>
 	/// <exception cref="ArgumentNullException">Thrown when <paramref name="logger"/> is null.</exception>
 	public static void FlushDeferredLogs(this ILogger logger) {
@@ -24,7 +25,8 @@ public static class DeferredLoggerExtensions {
 			using (var scope = entry.Scopes.Count > 0
 				? logger.CreateNestedScope(entry.Scopes)
 				: null) {
-				logger.Log(entry.Level, entry.Message, entry.Args);
+				// A template that cannot be formatted is logged as it is, so that it does not hold up the rest.
+				logger.Log(entry.Level, entry.Message, entry.TryFormat(out _) ? entry.Args : []);
 			}
 		}
 

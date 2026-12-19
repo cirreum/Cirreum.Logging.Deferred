@@ -10,13 +10,17 @@ Provides deferred logging capabilities for early application setup and configura
 
 During application startup, you often need to log important information before the dependency injection container and logging infrastructure are fully configured. This library allows you to queue log messages early in the application lifecycle and flush them to the actual logger once it becomes available.
 
+It is meant for startup only, mainly for referenced packages that do work while the application is being composed, and that the application does not know in advance. Once the application runs, use `ILogger`: a message queued after the flush is never logged.
+
+> **Cirreum hosts** flush the queue when the application has started. They also check it when the application is built: a deferred **warning, error or critical message stops the application from starting**. Use `LogInformation` or `LogDebug` for anything that should not.
+
 ## Features
 
 - **Thread-safe logging**: Queue log messages from any thread during startup
 - **Scope preservation**: Maintains logging scopes across deferred operations  
 - **All log levels**: Supports Debug, Information, Warning, Error, Critical, and Trace levels
 - **Easy integration**: Simple extension method to flush queued logs to any `ILogger`
-- **Startup task support**: Works seamlessly with startup task patterns
+- **Startup task support**: Works with startup task patterns
 
 ## Installation
 
@@ -79,9 +83,15 @@ internal class FlushDeferredLogs(
 }
 ```
 
+### Exceptions
+
+The deferred logger takes no exception, on purpose. Startup work that fails should throw, so that the application does not start and the exception keeps its stack trace. Do not catch one only to write its message to the deferred log.
+
 ### Checking for Errors During Startup
 
-You can also inspect the deferred log queue to check for errors that occurred during startup:
+You can also inspect the deferred log queue to check for errors that occurred during startup. The text is the same as the log will show.
+
+`HasErrors` and `GetErrors` cover the `Error` level only. `Critical` is a level of its own, and `GetErrors` returns messages without their level, so a critical one would look like an ordinary error. Use `HasEntries(level)` and `GetAll(level)` for critical messages, or any other level:
 
 ```csharp
 // Check if any errors were logged during startup
@@ -131,11 +141,11 @@ public static class Logger
     public static IDeferredLogger CreateDeferredLogger();
     
     // Check for specific log levels
-    public static bool HasErrors();
+    public static bool HasErrors(); // Error only, not Critical
     public static bool HasEntries(LogLevel level);
     
     // Retrieve logged messages
-    public static IEnumerable<string> GetErrors();
+    public static IEnumerable<string> GetErrors(); // Error only, not Critical
     public static IEnumerable<(LogLevel Level, string Message)> GetAll(LogLevel level);
     public static IEnumerable<(LogLevel Level, string Message)> GetAll();
 }
@@ -157,11 +167,15 @@ public static class DeferredLoggerExtensions
 
 2. **Flushing Phase**: Once the logging infrastructure is available, call `FlushDeferredLogs()` to replay all queued messages through the actual logger
 
+   A message whose arguments do not fit its template is logged as the bare template, and does not hold up the others.
+
 3. **Scope Preservation**: Any logging scopes active when messages were queued are recreated during the flush operation
 
 ## Thread Safety
 
-The library is designed to be thread-safe for typical startup scenarios where multiple initialization tasks might be logging concurrently.
+Messages can be queued from several threads at once, and each parallel task keeps its own scopes.
+
+There is one queue for the whole process. Tests that build several applications in one process share it; `NullLogger.Instance.FlushDeferredLogs()` empties it.
 
 ## Contributing
 

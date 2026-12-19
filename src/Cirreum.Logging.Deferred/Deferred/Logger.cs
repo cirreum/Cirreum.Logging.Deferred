@@ -1,4 +1,4 @@
-﻿namespace Cirreum.Logging.Deferred;
+namespace Cirreum.Logging.Deferred;
 
 using Cirreum.Logging.Deferred.Internal;
 using Microsoft.Extensions.Logging;
@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 /// <summary>
 /// Provides factory methods for creating deferred loggers.
 /// </summary>
-public static partial class Logger {
+public static class Logger {
 
 	/// <summary>
 	/// Creates a new deferred logger instances
@@ -15,22 +15,30 @@ public static partial class Logger {
 	public static IDeferredLogger CreateDeferredLogger() => new DeferredLogQueue();
 
 	/// <summary>
-	/// Does the deferred log contain any errors.
+	/// Does the deferred log contain any <see cref="LogLevel.Error"/> entries.
 	/// </summary>
-	/// <returns></returns>
+	/// <returns><see langword="true"/> if there is at least one entry at exactly that level.</returns>
+	/// <remarks>
+	/// Each level is checked on its own, so <see cref="LogLevel.Critical"/> entries do not count. Use
+	/// <see cref="HasEntries(LogLevel)"/> for those.
+	/// </remarks>
 	public static bool HasErrors() {
 		return DeferredLogState.LogQueue
 			.Any(entry => entry.Level == LogLevel.Error);
 	}
 
 	/// <summary>
-	/// Get all error entries.
+	/// Get the messages of all <see cref="LogLevel.Error"/> entries.
 	/// </summary>
-	/// <returns></returns>
+	/// <returns>The messages logged at exactly that level.</returns>
+	/// <remarks>
+	/// The messages come without their level, so <see cref="LogLevel.Critical"/> entries are left out rather than
+	/// passed off as errors. Use <see cref="GetAll(LogLevel)"/> for those.
+	/// </remarks>
 	public static IEnumerable<string> GetErrors() {
 		return DeferredLogState.LogQueue
 			.Where(entry => entry.Level == LogLevel.Error)
-			.Select(entry => FormatMessage(entry.Message, entry.Args));
+			.Select(entry => FormatMessage(entry));
 	}
 
 	/// <summary>
@@ -50,7 +58,7 @@ public static partial class Logger {
 	public static IEnumerable<(LogLevel Level, string Message)> GetAll(LogLevel level) {
 		return DeferredLogState.LogQueue
 			.Where(entry => entry.Level == level)
-			.Select(entry => (entry.Level, FormatMessage(entry.Message, entry.Args)));
+			.Select(entry => (entry.Level, FormatMessage(entry)));
 	}
 
 	/// <summary>
@@ -59,27 +67,12 @@ public static partial class Logger {
 	/// <returns></returns>
 	public static IEnumerable<(LogLevel Level, string Message)> GetAll() {
 		return DeferredLogState.LogQueue
-			.Select(entry => (entry.Level, FormatMessage(entry.Message, entry.Args)));
+			.Select(entry => (entry.Level, FormatMessage(entry)));
 	}
 
-	private static string FormatMessage(string template, object[] args) {
-		if (args.Length == 0) {
-			return template;
-		}
-
-		// Convert structured logging placeholders {Name} to positional {0}, {1}, etc.
-		var index = 0;
-		var formatted = StructuredPositionRegEx().Replace(template, _ => $"{{{index++}}}"
-);
-
-		try {
-			return string.Format(formatted, args);
-		} catch (FormatException) {
-			return template;
-		}
+	private static string FormatMessage(LogEntry entry) {
+		entry.TryFormat(out var text);
+		return text;
 	}
-
-	[System.Text.RegularExpressions.GeneratedRegex(@"\{[^}]+\}")]
-	private static partial System.Text.RegularExpressions.Regex StructuredPositionRegEx();
 
 }

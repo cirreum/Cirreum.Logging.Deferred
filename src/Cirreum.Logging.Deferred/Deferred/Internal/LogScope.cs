@@ -1,33 +1,25 @@
-﻿namespace Cirreum.Logging.Deferred.Internal;
-internal class LogScope<TState>(
-	TState state,
-	Stack<IDisposable> scopes)
-	: ILogScope
-	, IDisposable
-	where TState : notnull {
+namespace Cirreum.Logging.Deferred.Internal;
 
-	public TState State { get; } = state;
+/// <summary>
+/// A logging scope, linked to the one around it. Parallel work shares the scopes it started in, and adds its own.
+/// </summary>
+internal sealed class LogScope(object state, LogScope? parent) : IDisposable {
 
-	public object GetState() => this.State;
+	private bool _ended;
+
+	public object State { get; } = state;
+
+	public LogScope? Parent { get; } = parent;
 
 	public void Dispose() {
-		if (scopes.Count > 0) {
-			scopes.Pop();
+		this._ended = true;
+
+		// A scope that ends before the ones inside it goes when they do.
+		var current = DeferredLogState.CurrentScope.Value;
+		while (current is { _ended: true }) {
+			current = current.Parent;
 		}
-	}
-
-}
-
-internal class CompositeDisposable : IDisposable {
-
-	private readonly List<IDisposable> _disposables = [];
-
-	public void Add(IDisposable disposable) => this._disposables.Add(disposable);
-
-	void IDisposable.Dispose() {
-		foreach (var disposable in this._disposables.AsEnumerable().Reverse()) {
-			disposable.Dispose();
-		}
+		DeferredLogState.CurrentScope.Value = current;
 	}
 
 }

@@ -5,9 +5,8 @@ using Microsoft.Extensions.Logging;
 internal sealed class DeferredLogQueue : IDeferredLogger {
 
 	public IDisposable BeginScope<TState>(TState state) where TState : notnull {
-		var scopes = DeferredLogState.Scopes.Value ??= new Stack<IDisposable>();
-		var scope = new LogScope<TState>(state, scopes);
-		scopes.Push(scope);
+		var scope = new LogScope(state, DeferredLogState.CurrentScope.Value);
+		DeferredLogState.CurrentScope.Value = scope;
 		return scope;
 	}
 
@@ -30,12 +29,13 @@ internal sealed class DeferredLogQueue : IDeferredLogger {
 		=> QueueLog(LogLevel.Trace, message, args);
 
 	private static void QueueLog(LogLevel level, string message, params object[] args) {
-		var currentScopes = DeferredLogState.Scopes.Value?
-			.Select(s => ((ILogScope)s).GetState())
-			.Reverse()
-			.ToList() ?? [];
+		List<object> scopes = [];
+		for (var scope = DeferredLogState.CurrentScope.Value; scope is not null; scope = scope.Parent) {
+			scopes.Add(scope.State);
+		}
+		scopes.Reverse();
 
-		DeferredLogState.LogQueue.Enqueue(new LogEntry(level, message, args, currentScopes));
+		DeferredLogState.LogQueue.Enqueue(new LogEntry(level, message, args ?? [], scopes));
 	}
 
 }

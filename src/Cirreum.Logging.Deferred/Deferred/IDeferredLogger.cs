@@ -5,7 +5,8 @@
 /// </summary>
 /// <remarks>
 /// Use this interface during application startup or configuration phases
-/// where the logging infrastructure isn't yet available.
+/// where the logging infrastructure isn't yet available. It is not meant for use once the application runs.
+/// It takes no exception: startup work that fails should throw, so that the application does not start.
 /// </remarks>
 public interface IDeferredLogger {
 
