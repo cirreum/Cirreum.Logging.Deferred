@@ -67,15 +67,15 @@ public sealed class DeferredLoggerTests {
 	[Fact]
 	public void Each_level_is_checked_on_its_own() {
 		this._deferred.LogWarning("warning");
-		Logger.HasErrors().Should().BeFalse();
+		Logger.HasEntries(LogLevel.Error).Should().BeFalse();
 
 		this._deferred.LogCritical("critical {Value}", 1);
-		Logger.HasErrors().Should().BeFalse();
-		Logger.GetErrors().Should().BeEmpty();
+		Logger.HasEntries(LogLevel.Error).Should().BeFalse();
+		Logger.GetAll(LogLevel.Error).Should().BeEmpty();
 
 		this._deferred.LogError("error");
-		Logger.HasErrors().Should().BeTrue();
-		Logger.GetErrors().Should().Equal("error");
+		Logger.HasEntries(LogLevel.Error).Should().BeTrue();
+		Logger.GetAll(LogLevel.Error).Should().Equal((LogLevel.Error, "error"));
 		Logger.GetAll(LogLevel.Critical).Should().Equal((LogLevel.Critical, "critical 1"));
 		Logger.HasEntries(LogLevel.Critical).Should().BeTrue();
 		Logger.HasEntries(LogLevel.Debug).Should().BeFalse();

@@ -3,6 +3,7 @@
 [![NuGet Version](https://img.shields.io/nuget/v/Cirreum.Logging.Deferred.svg?style=flat-square)](https://www.nuget.org/packages/Cirreum.Logging.Deferred/)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Cirreum.Logging.Deferred.svg?style=flat-square)](https://www.nuget.org/packages/Cirreum.Logging.Deferred/)
 [![GitHub Release](https://img.shields.io/github/v/release/cirreum/Cirreum.Logging.Deferred?style=flat-square)](https://github.com/cirreum/Cirreum.Logging.Deferred/releases)
+[![.NET](https://img.shields.io/badge/.NET-11.0-003D8F?style=flat-square)](https://dotnet.microsoft.com/)
 
 Provides deferred logging capabilities for early application setup and configuration phases where the logging infrastructure isn't yet available
 
@@ -91,17 +92,13 @@ The deferred logger takes no exception, on purpose. Startup work that fails shou
 
 You can also inspect the deferred log queue to check for errors that occurred during startup. The text is the same as the log will show.
 
-`HasErrors` and `GetErrors` cover the `Error` level only. `Critical` is a level of its own, and `GetErrors` returns messages without their level, so a critical one would look like an ordinary error. Use `HasEntries(level)` and `GetAll(level)` for critical messages, or any other level:
+`HasEntries(level)` and `GetAll(level)` cover exactly the level you name. `Critical` is a level of its own, so asking for `Error` does not include it:
 
 ```csharp
 // Check if any errors were logged during startup
-if (Logger.HasErrors())
+if (Logger.HasEntries(LogLevel.Error) || Logger.HasEntries(LogLevel.Critical))
 {
-    var errors = Logger.GetErrors();
-    foreach (var error in errors)
-    {
-        Console.WriteLine($"Startup error: {error}");
-    }
+    Console.WriteLine("Startup logged errors.");
 }
 
 // Get all entries of a specific level
@@ -140,12 +137,10 @@ public static class Logger
     // Create a new deferred logger instance
     public static IDeferredLogger CreateDeferredLogger();
     
-    // Check for specific log levels
-    public static bool HasErrors(); // Error only, not Critical
+    // Check for a specific log level
     public static bool HasEntries(LogLevel level);
     
     // Retrieve logged messages
-    public static IEnumerable<string> GetErrors(); // Error only, not Critical
     public static IEnumerable<(LogLevel Level, string Message)> GetAll(LogLevel level);
     public static IEnumerable<(LogLevel Level, string Message)> GetAll();
 }

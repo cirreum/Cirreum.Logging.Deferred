@@ -8,6 +8,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — [SemVer](ht
 
 ## [Unreleased]
 
+### Changed
+
+- Targets `net11.0`.
+
+### Removed
+
+- `Logger.HasErrors` and `Logger.GetErrors`. The names did not say whether critical messages are included; they were not.
+  Use `HasEntries(LogLevel.Error)` and `GetAll(LogLevel.Error)`.
+- The `Microsoft.Extensions.Logging.Abstractions` package reference. It is part of .NET 11.
+
 ## [1.0.123] - 2026-12-19
 
 ### Fixed
